@@ -109,13 +109,13 @@ For simple models, yes: it unfolds a mesh into printable pieces inside Blender, 
 At the 3 % foam strain limit a strongly curved model is cut into many pieces. Lite makes up to 3 per model. Raise the **Strain limit** (foam stretches a little, paper does not), set **Pieces wanted**, use a simpler model, or get the [full version](https://mendbox.gumroad.com/l/patternflat), which has no piece limit and adds darts.
 
 ### Why does Lite say the pattern needs more pages?
-The pieces at real size do not fit one A4 or Letter page. Lite prints one page; make the model smaller with **Target size**, or get the full version, which tiles big pieces over several pages with overlap and join marks.
+The pieces at real size do not fit one A4 or Letter page. Lite prints one page, and checks it at Generate and again at Export; make the model smaller with **Target size**, reduce the margin, gap, seam allowance or hem, or get the full version, which tiles big pieces over several pages with overlap and join marks.
 
 ### Can I export SVG for Cricut, Silhouette or a laser cutter?
 Not in Lite. SVG export is in the full version: [Gumroad](https://mendbox.gumroad.com/l/patternflat).
 
 ### Does it work with Blender 5.x?
-Yes. The test suite (45 checks: automatic seams on a mask, flat plate, cone, the piece and page limits, A4 and Letter PDF structure, calibration squares, panels, both add-ons enabled together) passes on Blender 4.2.23, 4.5.14 and 5.2.2 on macOS, Windows 11 (x86-64) and Linux (x86-64).
+Yes. The test suite (56 checks: automatic seams on a mask, a flat plate measured at real size in the PDF, the piece and page limits at Generate and at Export, A4 and Letter PDF structure, calibration squares, panels, both add-ons enabled together, a file saved by the full version) passes on Blender 4.2.23, 4.5.14 and 5.2.2 on macOS; its first 45 checks were also run on Windows 11 (x86-64) and Linux (x86-64).
 
 ### Does it phone home or need extra libraries?
 No. Pure Python with Blender's own modules, no internet access, no dependencies. The only link is the **Get the full version** button, which opens the product page in your browser when you click it.

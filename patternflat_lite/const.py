@@ -90,11 +90,21 @@ DETAIL_MM2 = 150.0
 LITE = True
 FULL_URL = "https://mendbox.gumroad.com/l/patternflat"
 LITE_MAX_PIECES = 3          # pieces per model (object); more is the full version
-# Forced on every run by core.params, whatever the caller passes: no darts, notches, edge labels, strain fill, SVG,
-# overview, plotter sheet or tiles; the calibration squares sit on the one page (EVERY_PAGE with a single page).
-LITE_FORCED = dict(auto_darts=False, max_darts=0, notches=False, notch_spacing_mm=50.0, labels=False,
-                   fill_strain=False, export_svg=False, export_pdf=True, overview=False, layout_mode='PAGES',
-                   calibration='EVERY_PAGE', build_preview=False)
+# Forced by core.lite_gate (params and every entry point) and by draw.pages, whatever the caller passes: no darts,
+# notches, edge labels, strain fill, SVG, overview, plotter sheet or tiles; the calibration squares sit on the one
+# page (EVERY_PAGE with a single page).
+LITE_FORCED = {'auto_darts': False,
+ 'max_darts': 0,
+ 'notches': False,
+ 'notch_spacing_mm': 50.0,
+ 'labels': False,
+ 'fill_strain': False,
+ 'export_svg': False,
+ 'export_pdf': True,
+ 'overview': False,
+ 'layout_mode': 'PAGES',
+ 'calibration': 'EVERY_PAGE',
+ 'build_preview': False}
 LITE_PAPERS = ('A4', 'LETTER')
 LITE_NOTE = ("Lite: up to %d pieces per model on one A4 or Letter PDF page. The full version adds darts, notches, "
              "edge labels, the strain colour map, SVG, multi-page tiling with an overview page, Fabric and Cardboard "

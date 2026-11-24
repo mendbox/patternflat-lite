@@ -233,6 +233,53 @@ def main():
     else:
         check("mask: US Letter page", False, err)
     S().paper = 'A4'
+    # ---- gate at Export: page settings, allowance and hem can change after Generate; still one page only
+    for label, kw in (("margin and gap", dict(margin_mm=30.0, gap_mm=30.0)),
+                      ("allowance and hem", dict(allowance_mm=50.0, hem_mm=100.0))):
+        for k_, v_ in kw.items():
+            setattr(S(), k_, v_)
+        folder2 = os.path.join(OUT, "mask_gate_" + label.split()[0])
+        S().export_dir = folder2
+        r, err = op("export")
+        check("mask: export refused, %s need more pages" % label, r == {'ERROR'} and "one page" in err
+              and not files(folder2), (err[:120], files(folder2)))
+        for k_ in kw:
+            S().property_unset(k_)
+    S().export_dir = folder
+    r, err = op("export")
+    check("mask: export works again with the page settings back", r == {'FINISHED'}, err)
+    # ---- gate for scripts: a settings dict changed after core.params() is gated again at every entry point
+    paid = dict(auto_darts=True, max_darts=6, notches=True, labels=True, overview=True, fill_strain=True,
+                layout_mode='SINGLE_SHEET', paper='CUSTOM', custom_w_mm=2000.0, custom_h_mm=2000.0, calibration='OFF',
+                export_svg=True, build_preview=True, target_pieces=40)
+    cache = core.cached(bpy.context)
+    q = core.params('FOAM')
+    q.update(paid)
+    pages, _ = core.layout(cache, q)
+    check("script: changed settings dict is gated by core.layout", q['auto_darts'] is False and q['notches'] is False
+          and q['paper'] == 'A4' and q['target_pieces'] == 3 and q['layout_mode'] == 'PAGES'
+          and [pg['kind'] for pg in pages] == ['sheet'] and abs(pages[0]['size'][0] - 210.0) < 0.01, q['paper'])
+    from patternflat_lite.pattern import draw as lite_draw
+    q = dict(core.params('FOAM'), **paid)
+    pages, _ = lite_draw.pages(cache['exports'], cache['seams'], q, "mask", (), cache['model'], None)
+    prims = [pr for pg in pages for pr in pg['prims']]
+    bad = [pr[:4] for pr in prims if (pr[0] == 'poly' and (pr[3] in ('notch', 'dart', 'strain') or len(pr) > 4 and pr[4]))
+           or (pr[0] == 'text' and re.match(r"^[A-Z][0-9]+$", str(pr[3])))]
+    check("script: draw.pages called directly is gated too", [pg['kind'] for pg in pages] == ['sheet'] and not bad
+          and abs(pages[0]['size'][0] - 210.0) < 0.01 and any(pr[0] == 'rect' and pr[-1] == 'cal50' for pr in prims),
+          ([pg['kind'] for pg in pages], bad[:3]))
+    q = dict(dict(core.params('FOAM'), **paid), target_pieces=0)
+    try:
+        r2 = core.run(bpy.context, [ob], q)
+        check("script: core.run with a changed dict stays Lite", r2['darts_total'] == 0 and r2['pages'] == 1
+              and q['auto_darts'] is False and len(r2['pieces']) <= 3
+              and not any(a.name.startswith("PatternFlat") for a in ob.data.attributes)
+              and not any(o.name.startswith("PatternFlat") for o in bpy.data.objects), r2['head'])
+    except Exception as ex:
+        check("script: core.run with a changed dict stays Lite", False, repr(ex)[:160])
+    pat = os.path.join(ROOT, "patternflat_lite", "pattern")
+    check("modules of paid features are not shipped", not any(os.path.exists(os.path.join(pat, m + ".py"))
+                                                              for m in ("svgout", "heat", "overview")))
     log, err = draw_panels()
     ops_drawn = {x[1] for x in log if x[0] == "operator"}
     check("panels draw (with a result)", not err and "wm.url_open" in ops_drawn and "patternflat_lite.export" in ops_drawn,
@@ -255,8 +302,31 @@ def main():
     r, err = op("generate")
     res = result()
     check("plate: 1 piece", r == {'FINISHED'} and len(res.get("pieces") or []) == 1, err or res.get("head"))
+    folder = os.path.join(OUT, "plate")
+    S().export_dir = folder
     r, err = op("export")
     check("plate: export", r == {'FINISHED'}, err)
+    pdf = os.path.join(folder, "plate_pattern.pdf")
+    if os.path.isfile(pdf):
+        import zlib
+        txt = "".join(zlib.decompress(s).decode("latin-1")
+                      for s in re.findall(rb"stream\n(.*?)\nendstream", open(pdf, "rb").read(), re.S))
+        MM = 25.4 / 72
+        best = (0.0, 0.0)              # the largest closed outline is the plate: area and outline length, any rotation
+        for path in re.findall(r"((?:[-\d.]+ [-\d.]+ [ml] ?)+)h S", txt):
+            pts = [(float(a) * MM, float(b) * MM) for a, b in re.findall(r"([-\d.]+) ([-\d.]+) [ml]", path)]
+            nxt = pts[1:] + pts[:1]
+            area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, nxt))) / 2
+            best = max(best, (area, sum(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 for a, b in zip(pts, nxt))))
+        check("plate: 150 x 100 mm at real size in the PDF", abs(best[0] - 15000.0) < 15.0 and abs(best[1] - 500.0) < 0.5,
+              "area %.1f mm2, outline %.2f mm" % best)
+        rects = [(float(w) * MM, float(h) * MM) for w, h in re.findall(r"[-\d.]+ [-\d.]+ ([-\d.]+) ([-\d.]+) re S", txt)]
+        check("plate: 50 mm and 2 in squares exact, 100 mm / 4 in ruler",
+              any(abs(w - 50.0) < 0.01 and abs(h - 50.0) < 0.01 for w, h in rects)
+              and any(abs(w - 50.8) < 0.01 and abs(h - 50.8) < 0.01 for w, h in rects)
+              and "(100 mm)" in txt and "(4 in)" in txt and " cm" not in txt, rects)
+    else:
+        check("plate: 150 x 100 mm at real size in the PDF", False, files(folder))
 
     # ---- gate: more than 3 pieces (helmet at real size)
     reset()
@@ -314,9 +384,30 @@ def main():
                   and bpy.context.scene.get("patternflat_lite_token") and bpy.context.scene.get("patternflat_token"))
             r1, e1 = op("export")
             check("both enabled: Lite still exports after the full Generate", r1 == {'FINISHED'}, e1)
+            # a scene saved by the full version with paid settings, opened when only Lite is enabled
+            ps = bpy.context.scene.patternflat_settings
+            ps.preset = 'FABRIC'
+            ps.layout_mode = 'SINGLE_SHEET'
+            ps.paper = 'CUSTOM'
+            ps.target_pieces = 40
+            bpy.ops.wm.save_mainfile()
             pf.unregister()
             check("full version disabled: Lite still works", "generate" in dir(bpy.ops.patternflat_lite)
                   and op("generate")[0] == {'FINISHED'})
+            bpy.ops.wm.open_mainfile(filepath=os.path.join(OUT, "lite_both.blend"))
+            sc = bpy.context.scene
+            check("full-version file in Lite: no cached result, full-version token kept",
+                  core.cached(bpy.context) is None and sc.get("patternflat_token"), sorted(sc.keys()))
+            select(bpy.data.objects["mask"])
+            S().export_dir = os.path.join(OUT, "from_full")
+            r1, e1 = op("generate")
+            res = result()
+            r2, e2 = op("export")
+            c = pdfcheck.check(os.path.join(OUT, "from_full", "mask_pattern.pdf")) if r2 == {'FINISHED'} else {}
+            check("full-version file in Lite: Lite limits hold", r1 == {'FINISHED'} and S().preset == 'FOAM'
+                  and S().paper == 'A4' and 1 <= len(res.get("pieces") or []) <= 3
+                  and all(pc["darts"] == 0 for pc in res["pieces"]) and c.get('pages') == 1
+                  and files(os.path.join(OUT, "from_full")) == ["mask_pattern.pdf"], (e1 + e2, res.get("head")))
         except Exception:
             traceback.print_exc()
             check("coexistence run", False, "exception")

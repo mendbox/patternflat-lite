@@ -52,10 +52,17 @@ def params(preset='FOAM', **over):
              smooth_iters=6, smooth_cap=0.6, refine_mm=const.REFINE_MM, refine_faces=const.REFINE_FACES, refine_smooth=3, simplify_mm=const.OUTLINE_SIMPLIFY_MM, unit_factor=None)
     p.update(const.PRESETS.get(preset, const.PRESETS['FOAM']))
     p.update(over)
-    p.update(const.LITE_FORCED)          # Lite gate: every run, whatever the caller passed
-    if p['paper'] not in const.LITE_PAPERS:
+    return lite_gate(p)
+
+
+def lite_gate(p):
+    """PatternFlat Lite: force the Lite values into a settings dict (in place) and return it. params() calls it, and
+    so does every entry point that takes a settings dict (run_iter, _solve_iter, assemble, layout, export,
+    export_params, calibration, suggest): a dict that was changed after params() is gated again."""
+    p.update(const.LITE_FORCED)
+    if p.get('paper') not in const.LITE_PAPERS:
         p['paper'] = 'A4'
-    p['target_pieces'] = min(int(p['target_pieces']), const.LITE_MAX_PIECES)
+    p['target_pieces'] = max(0, min(int(p.get('target_pieces') or 0), const.LITE_MAX_PIECES))
     return p
 
 
@@ -135,6 +142,7 @@ def _solve(context, ob, p, progress=None, f0=0.0, f1=1.0):
 
 def _solve_iter(context, ob, p, f0=0.0, f1=1.0):
     """_solve as a step generator (cancel between steps: the temp data is removed by `finally` on close)."""
+    lite_gate(p)          # PatternFlat Lite
     t0 = time.perf_counter()
     tm = {}
     yield _stage("units", f0)
@@ -635,6 +643,7 @@ def run_iter(context, objects, p, quiet=False):
     """run() as a step generator: yields (fraction or None, stage) between stages and pieces, returns the result.
     Closing it (Generate cancelled with Esc) removes the temp data and restores the selection; the user's data is
     not changed before the last step. quiet=True (modal run): temp data hidden between steps (_quiet)."""
+    lite_gate(p)          # PatternFlat Lite
     t0 = time.perf_counter()
     clear_cache(context)                 # a failed run must not leave an older result for Export
     if not objects:
@@ -672,6 +681,7 @@ def run_iter(context, objects, p, quiet=False):
 
 
 def assemble(context, objects, sols, p, longest_mm=None):
+    lite_gate(p)          # PatternFlat Lite
     lim = p['max_strain_pct']
     warnings, messages = [], []
     for S in sols:
@@ -825,10 +835,6 @@ def assemble(context, objects, sols, p, longest_mm=None):
     res['sheets'] = sum(1 for pg in pages if pg['kind'] in ('sheet', 'tile', 'plotter'))
     res['tiles'] = sum(1 for pg in pages if pg['kind'] == 'tile')
     res['pages'] = len(pages)
-    if res['pages'] > 1 or res['tiles']:
-        raise PFError("The pattern needs %d %s pages at real size. PatternFlat Lite prints one page: make the model "
-                      "smaller (Model, Target size) or get the full version (multi-page tiling with an overview page)."
-                      % (res['pages'], "Letter" if p['paper'] == 'LETTER' else "A4"))
     # PatternFlat Lite: no strain colours on the model and no layout preview (full version)
     worst = max(d['strain_p95'] for x in allp for d in [x['d']])
     res['worst_strain_pct'] = round(worst, 2)
@@ -920,7 +926,7 @@ def export_params(context, res, p):
     err = None
     if gone or moved:
         err = "The model changed since Generate pattern (%s): run Generate again." % ", ".join(gone + moved)
-    return q, warn, err
+    return lite_gate(q), warn, err
 
 
 def _wh(ex):
@@ -971,11 +977,20 @@ def info_lines(res, p):
 
 def layout(res, p):
     """Pages of the cached result with the current layout settings. -> (pages, warnings)."""
+    lite_gate(p)          # PatternFlat Lite
     try:
-        return draw.pages(res['exports'], res['seams'], p, res['name'], info_lines(res, p),
-                          res['model'] if p['overview'] else None, res['pairs'] if p['detect_pairs'] else None)
+        pages, warn = draw.pages(res['exports'], res['seams'], p, res['name'], info_lines(res, p),
+                                 None, res['pairs'] if p['detect_pairs'] else None)
     except ValueError as ex:
         raise PFError(str(ex))
+    # PatternFlat Lite: one page. Checked here, so Generate and Export both refuse (the page settings, the seam
+    # allowance and the hem can be changed between Generate and Export)
+    if len(pages) != 1 or pages[0]['kind'] != 'sheet':
+        raise PFError("The pattern needs %d %s pages at real size with these settings. PatternFlat Lite prints one page: "
+                      "make the model smaller (Model, Target size), reduce the margin, gap, seam allowance or hem, or "
+                      "get the full version (multi-page tiling with an overview page)."
+                      % (max(len(pages), 2), "Letter" if p['paper'] == 'LETTER' else "A4"))
+    return pages, warn
 
 
 def resolve_dir(path):
@@ -992,6 +1007,7 @@ UNSAVED = "Save the .blend file first, or set an absolute export folder (Export,
 
 def export(res, p, folder, name=None):
     """Write the PDF (spec 6.5; PatternFlat Lite: PDF only). -> (files, overwritten). Raises PFError."""
+    lite_gate(p)          # PatternFlat Lite
     name = name or res['name']
     safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in name) or "pattern"
     pages, warn = layout(res, p)
@@ -1019,6 +1035,7 @@ def export(res, p, folder, name=None):
 
 
 def calibration(p, folder):
+    lite_gate(p)          # PatternFlat Lite
     try:
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, "calibration_%s.pdf" % p['paper'].lower())
@@ -1087,6 +1104,7 @@ def suggest(context, ob, p):
     """Automatic seams written to the base mesh (spec 4.3 patternflat.suggest_seams): the same automatic seams
     and split rounds as Generate, computed on a triangulated copy of the base mesh, mapped back to the base
     faces by majority, and written as use_seam on the edges between different pieces. -> number of seam edges."""
+    lite_gate(p)          # PatternFlat Lite
     me = ob.data
     if not len(me.polygons):
         raise PFError("The model has no faces.")

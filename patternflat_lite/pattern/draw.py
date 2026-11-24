@@ -14,8 +14,10 @@ pages on `paper`, then one plotter sheet."""
 import copy
 import math
 
-from . import geom2d, heat, layout as LY, offset as OF, overview as OV
+from . import geom2d, layout as LY, offset as OF
 from .. import const
+
+heat = OV = None          # PatternFlat Lite: strain colours and overview page are in the full version only
 
 MM_PER_PT = 25.4 / 72
 STRIP_EVERY = 58.0
@@ -293,9 +295,7 @@ def print_lines(p):
 
 
 def paper_size(p):
-    if p.get('paper', 'A4') == 'CUSTOM':
-        return (p.get('custom_w_mm', 210.0), p.get('custom_h_mm', 297.0))
-    return LY.PAPER.get(p.get('paper', 'A4'), LY.PAPER['A4'])
+    return LY.PAPER[p.get('paper') if p.get('paper') in const.LITE_PAPERS else 'A4']      # PatternFlat Lite
 
 
 def calibration_page(p, name="PatternFlat"):
@@ -411,6 +411,8 @@ def _plan_pages(pcs, p, W, H, strip):
 def pages(exports, seams, p, name, info_lines=(), model=None, pairs=None):
     """-> (pages, warnings). exports: export pieces (core); seams: seam dicts (label, pieces, L3, LA, LB, dart);
     model: overview model (overview.py) or None; pairs: marks.pairs() result or None."""
+    p = dict(p, **const.LITE_FORCED)          # PatternFlat Lite gate, also for a caller that goes around core
+    model = None
     W, H = paper_size(p)
     margin = p.get('margin_mm', 10.0)
     cal = p.get('calibration', 'FIRST_ONLY')
