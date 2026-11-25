@@ -115,7 +115,7 @@ The pieces at real size do not fit one A4 or Letter page. Lite prints one page, 
 Not in Lite. SVG export is in the full version: [Gumroad](https://mendbox.gumroad.com/l/patternflat).
 
 ### Does it work with Blender 5.x?
-Yes. The test suite (56 checks: automatic seams on a mask, a flat plate measured at real size in the PDF, the piece and page limits at Generate and at Export, A4 and Letter PDF structure, calibration squares, panels, both add-ons enabled together, a file saved by the full version) passes on Blender 4.2.23, 4.5.14 and 5.2.2 on macOS; its first 45 checks were also run on Windows 11 (x86-64) and Linux (x86-64).
+Yes. The test suite (56 checks: automatic seams on a mask, a flat plate measured at real size in the PDF, the piece and page limits at Generate and at Export, A4 and Letter PDF structure, calibration squares, panels, both add-ons enabled together, a file saved by the full version) passes on Blender 4.2.23, 4.5.14 and 5.2.2 on macOS, Windows 11 (x86-64) and Linux (x86-64).
 
 ### Does it phone home or need extra libraries?
 No. Pure Python with Blender's own modules, no internet access, no dependencies. The only link is the **Get the full version** button, which opens the product page in your browser when you click it.
