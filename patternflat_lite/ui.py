@@ -5,6 +5,7 @@ import textwrap
 import bpy
 from bpy.types import Panel
 
+from . import feedback
 from . import const, ops
 
 
@@ -34,6 +35,7 @@ class PATTERNFLATLITE_PT_main(_Base, Panel):
     bl_label = const.ADDON_NAME
     bl_idname = const.CLASS_PREFIX + "_PT_main"
 
+    @feedback.below
     def draw(self, context):
         col = self.layout.column(align=True)
         if context.mode != 'OBJECT':

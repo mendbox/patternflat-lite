@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "patternflat_lite"
-version = "1.0.0"
+version = "1.0.1"
 name = "PatternFlat Lite - 3D Model to Paper/Foam Pattern (Free)"
 tagline = "Free: real-size foam and paper patterns from 3D models"
 maintainer = "Mendbox Studio"
