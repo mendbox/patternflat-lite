@@ -5,7 +5,7 @@ import textwrap
 import bpy
 from bpy.types import Panel
 
-from . import feedback
+from . import feedback, upsell
 from . import const, ops
 
 
@@ -53,9 +53,11 @@ class PATTERNFLATLITE_PT_main(_Base, Panel):
         row = col.row(align=True)
         row.operator(const.OPERATOR + ".calibration_page", icon='GRID')
         row.operator(const.OPERATOR + ".open_folder", icon='FILE_FOLDER')
+        upsell.draw_locked(self.layout, "Export", "EXPORT", ("Export SVG", "Multi-Page Tiling",))
+        upsell.draw_locked(self.layout, "Analyze", "COLOR", ("Strain Colour Map",))
         box = self.layout.box()
         _wrapped(box, const.LITE_NOTE, _wrap_chars(context), icon='INFO')
-        box.operator("wm.url_open", text="Get the full version", icon='URL').url = const.FULL_URL
+        upsell.draw_full(box)
 
 
 class _Sub(_Base):

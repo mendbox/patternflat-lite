@@ -9,9 +9,9 @@ except ImportError:          # plain python3: the pure modules under pattern/ ar
 if bpy is not None:
     from bpy.app.handlers import persistent
 
-    from . import core, ops, ui
+    from . import core, ops, ui, upsell
 
-    _classes = ops.classes + ui.classes
+    _classes = ops.classes + upsell.classes + ui.classes
 
     @persistent
     def _on_load(_dummy):
